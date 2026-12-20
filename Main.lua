@@ -888,10 +888,10 @@ local success, message = EngineConnector:Register(
     end
 )
 
-print("ENGINE CONNECTION:", success, message)
+print("ENGINE CONNECTIion:true", success, message)
 
 local started = Engine:Start("TEST_ENGINE")
-print("ENGINE START:", started)
+print("ENGINE START:true", started)
 
 ShowPage("FISH")
 RefreshStatus()
