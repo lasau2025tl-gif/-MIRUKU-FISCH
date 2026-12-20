@@ -1,212 +1,139 @@
 
 --==================================================
--- MIRUKU FISCH V1.9
--- SINGLE FILE | ANDROID MINI HUD
--- CORE + UI + FEATURE MANAGER
+-- MIRUKU V2.5 | BLACK HUD
+-- SINGLE FILE | ANDROID FRIENDLY
+-- UI + FEATURE MANAGER + WORLD SCANNER
 --==================================================
 
--- SERVICES
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
-local TweenService = game:GetService("TweenService")
 
 local Player = Players.LocalPlayer
 local PlayerGui = Player:WaitForChild("PlayerGui")
 
--- CLEAN OLD GUI
-local Old = PlayerGui:FindFirstChild("MIRUKU_V19")
+-- CLEAN OLD VERSION
+local Old = PlayerGui:FindFirstChild("MIRUKU_V25")
 if Old then Old:Destroy() end
 
---==================================================
--- CORE
---==================================================
-
-local Core = {
-    Features = {},
-    Connections = {},
-    Running = true
+-- THEME
+local C = {
+    Background = Color3.fromRGB(5, 7, 12),
+    Panel = Color3.fromRGB(13, 17, 25),
+    Button = Color3.fromRGB(25, 31, 43),
+    Cyan = Color3.fromRGB(0, 220, 255),
+    White = Color3.fromRGB(245, 248, 255),
+    Gray = Color3.fromRGB(135, 150, 170),
+    Red = Color3.fromRGB(190, 55, 65)
 }
 
+-- CORE
+local Core = {Connections = {}}
+
 function Core:Connect(signal, callback)
-    local connection = signal:Connect(callback)
-    table.insert(self.Connections, connection)
-    return connection
+    local c = signal:Connect(callback)
+    table.insert(self.Connections, c)
+    return c
 end
 
-function Core:Safe(callback)
-    local success, result = pcall(callback)
-    if not success then
-        warn("[MIRUKU ERROR] " .. tostring(result))
+function Core:Cleanup()
+    for _, c in ipairs(self.Connections) do
+        pcall(function() c:Disconnect() end)
     end
-    return success, result
-end
-
-function Core:Register(name, callback)
-    self.Features[name] = {
-        Enabled = false,
-        Callback = callback
-    }
-end
-
-function Core:Set(name, enabled)
-    local feature = self.Features[name]
-    if not feature then return false end
-
-    enabled = enabled == true
-    if feature.Enabled == enabled then return true end
-
-    local success = self:Safe(function()
-        feature.Callback(enabled)
-    end)
-
-    if success then
-        feature.Enabled = enabled
-    end
-
-    return success
-end
-
-function Core:Stop()
-    self.Running = false
-
-    for name in pairs(self.Features) do
-        self:Set(name, false)
-    end
-
-    for _, connection in ipairs(self.Connections) do
-        self:Safe(function()
-            connection:Disconnect()
-        end)
-    end
-
     table.clear(self.Connections)
 end
 
---==================================================
--- THEME
---==================================================
+local function Corner(obj, radius)
+    local c = Instance.new("UICorner")
+    c.CornerRadius = UDim.new(0, radius or 9)
+    c.Parent = obj
+end
 
-local C = {
-    Background = Color3.fromRGB(11, 17, 25),
-    Panel = Color3.fromRGB(19, 29, 40),
-    Button = Color3.fromRGB(27, 40, 52),
-    Cyan = Color3.fromRGB(0, 220, 240),
-    White = Color3.fromRGB(240, 248, 255),
-    Gray = Color3.fromRGB(145, 165, 180),
-    Green = Color3.fromRGB(40, 220, 140),
-    Red = Color3.fromRGB(240, 80, 90)
+local function Stroke(obj)
+    local s = Instance.new("UIStroke")
+    s.Color = C.Cyan
+    s.Thickness = 1
+    s.Parent = obj
+end
+
+local function Notify(message)
+    print("[MIRUKU] " .. message)
+end
+
+-- FEATURE MANAGER
+local Features = {
+    AutoFish = false,
+    AutoCast = false,
+    AutoShake = false,
+    InstantReel = false,
+    AutoSell = false
 }
 
---==================================================
--- GUI ROOT
---==================================================
+local function ToggleFeature(name)
+    if Features[name] == nil then return false end
+    Features[name] = not Features[name]
+    Notify(name .. (Features[name] and " ON" or " OFF"))
+    return Features[name]
+end
 
-local Gui = Instance.new("ScreenGui")
-Gui.Name = "MIRUKU_V19"
-Gui.ResetOnSpawn = false
-Gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-Gui.Parent = PlayerGui
+-- GUI
+local GUI = Instance.new("ScreenGui")
+GUI.Name = "MIRUKU_V25"
+GUI.ResetOnSpawn = false
+GUI.Parent = PlayerGui
 
 local Main = Instance.new("Frame")
 Main.Name = "Main"
-Main.Size = UDim2.new(0, 300, 0, 330)
-Main.Position = UDim2.new(0.5, -150, 0.5, -165)
+Main.Size = UDim2.fromOffset(365, 440)
+Main.Position = UDim2.new(0.5, -182, 0.5, -220)
 Main.BackgroundColor3 = C.Background
 Main.BorderSizePixel = 0
-Main.Parent = Gui
+Main.Parent = GUI
+Corner(Main, 13)
+Stroke(Main)
 
-local MainCorner = Instance.new("UICorner")
-MainCorner.CornerRadius = UDim.new(0, 13)
-MainCorner.Parent = Main
-
-local MainStroke = Instance.new("UIStroke")
-MainStroke.Color = C.Cyan
-MainStroke.Thickness = 1.5
-MainStroke.Parent = Main
-
---==================================================
--- NOTIFICATION
---==================================================
-
-local function Notify(message)
-    local Notice = Instance.new("TextLabel")
-    Notice.Size = UDim2.new(1, -24, 0, 32)
-    Notice.Position = UDim2.new(0, 12, 1, -43)
-    Notice.BackgroundColor3 = C.Panel
-    Notice.TextColor3 = C.Cyan
-    Notice.TextSize = 12
-    Notice.Font = Enum.Font.GothamBold
-    Notice.Text = tostring(message)
-    Notice.Parent = Main
-
-    local corner = Instance.new("UICorner")
-    corner.CornerRadius = UDim.new(0, 7)
-    corner.Parent = Notice
-
-    task.delay(2, function()
-        if Notice and Notice.Parent then
-            Notice:Destroy()
-        end
-    end)
-end
-
---==================================================
 -- HEADER
---==================================================
-
 local Header = Instance.new("Frame")
-Header.Size = UDim2.new(1, 0, 0, 48)
+Header.Size = UDim2.new(1, 0, 0, 53)
 Header.BackgroundColor3 = C.Panel
 Header.BorderSizePixel = 0
 Header.Parent = Main
-
-local HeaderCorner = Instance.new("UICorner")
-HeaderCorner.CornerRadius = UDim.new(0, 12)
-HeaderCorner.Parent = Header
+Corner(Header, 13)
 
 local Logo = Instance.new("TextLabel")
-Logo.Size = UDim2.new(0, 170, 1, 0)
-Logo.Position = UDim2.new(0, 13, 0, 0)
+Logo.Size = UDim2.new(1, -105, 1, 0)
+Logo.Position = UDim2.fromOffset(14, 0)
 Logo.BackgroundTransparency = 1
-Logo.Text = "MIRUKU  V1.9"
+Logo.Text = "MIRUKU V2.5"
 Logo.TextColor3 = C.Cyan
-Logo.TextSize = 18
-Logo.Font = Enum.Font.GothamBold
+Logo.TextSize = 19
+Logo.Font = Enum.Font.GothamBlack
 Logo.TextXAlignment = Enum.TextXAlignment.Left
 Logo.Parent = Header
 
-local function HeaderButton(text, x)
+local function HeaderButton(text, x, color)
     local b = Instance.new("TextButton")
-    b.Size = UDim2.new(0, 30, 0, 30)
-    b.Position = UDim2.new(1, x, 0, 9)
-    b.BackgroundColor3 = C.Button
+    b.Size = UDim2.fromOffset(34, 32)
+    b.Position = UDim2.new(1, x, 0, 10)
+    b.BackgroundColor3 = color
     b.Text = text
     b.TextColor3 = C.White
-    b.TextSize = 17
+    b.TextSize = 19
     b.Font = Enum.Font.GothamBold
     b.Parent = Header
-
-    local corner = Instance.new("UICorner")
-    corner.CornerRadius = UDim.new(0, 7)
-    corner.Parent = b
-
+    Corner(b, 7)
     return b
 end
 
-local Minimize = HeaderButton("−", -70)
-local Close = HeaderButton("×", -35)
+local Min = HeaderButton("—", -78, C.Button)
+local Close = HeaderButton("×", -39, C.Red)
 
---==================================================
--- DRAG SYSTEM
---==================================================
-
+-- DRAG SUPPORT
 local dragging = false
-local dragStart
-local startPosition
+local dragStart, startPosition
 
 Core:Connect(Header.InputBegan, function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1
-    or input.UserInputType == Enum.UserInputType.Touch then
+    if input.UserInputType == Enum.UserInputType.Touch
+    or input.UserInputType == Enum.UserInputType.MouseButton1 then
         dragging = true
         dragStart = input.Position
         startPosition = Main.Position
@@ -215,8 +142,8 @@ end)
 
 Core:Connect(UIS.InputChanged, function(input)
     if dragging and (
-        input.UserInputType == Enum.UserInputType.MouseMovement
-        or input.UserInputType == Enum.UserInputType.Touch
+        input.UserInputType == Enum.UserInputType.Touch
+        or input.UserInputType == Enum.UserInputType.MouseMovement
     ) then
         local delta = input.Position - dragStart
         Main.Position = UDim2.new(
@@ -229,38 +156,271 @@ Core:Connect(UIS.InputChanged, function(input)
 end)
 
 Core:Connect(UIS.InputEnded, function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1
-    or input.UserInputType == Enum.UserInputType.Touch then
+    if input.UserInputType == Enum.UserInputType.Touch
+    or input.UserInputType == Enum.UserInputType.MouseButton1 then
         dragging = false
     end
 end)
 
---==================================================
--- OPEN BUBBLE
---==================================================
+-- NAVIGATION
+local Nav = Instance.new("Frame")
+Nav.Size = UDim2.new(1, -16, 0, 42)
+Nav.Position = UDim2.fromOffset(8, 60)
+Nav.BackgroundTransparency = 1
+Nav.Parent = Main
 
+local NavLayout = Instance.new("UIListLayout")
+NavLayout.FillDirection = Enum.FillDirection.Horizontal
+NavLayout.Padding = UDim.new(0, 5)
+NavLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+NavLayout.Parent = Nav
+
+local Content = Instance.new("Frame")
+Content.Size = UDim2.new(1, -16, 1, -116)
+Content.Position = UDim2.fromOffset(8, 108)
+Content.BackgroundColor3 = C.Panel
+Content.BorderSizePixel = 0
+Content.Parent = Main
+Corner(Content, 10)
+
+local Pages = {}
+
+local function CreatePage(name)
+    local page = Instance.new("ScrollingFrame")
+    page.Name = name
+    page.Size = UDim2.fromScale(1, 1)
+    page.BackgroundTransparency = 1
+    page.BorderSizePixel = 0
+    page.ScrollBarThickness = 3
+    page.ScrollBarImageColor3 = C.Cyan
+    page.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    page.CanvasSize = UDim2.new()
+    page.Visible = false
+    page.Parent = Content
+
+    local layout = Instance.new("UIListLayout")
+    layout.Padding = UDim.new(0, 7)
+    layout.Parent = page
+
+    local padding = Instance.new("UIPadding")
+    padding.PaddingTop = UDim.new(0, 9)
+    padding.PaddingLeft = UDim.new(0, 8)
+    padding.PaddingRight = UDim.new(0, 8)
+    padding.Parent = page
+
+    Pages[name] = page
+    return page
+end
+
+local function ShowPage(name)
+    for pageName, page in pairs(Pages) do
+        page.Visible = pageName == name
+    end
+end
+
+local function CreateTab(label, pageName)
+    local b = Instance.new("TextButton")
+    b.Size = UDim2.fromOffset(80, 36)
+    b.BackgroundColor3 = C.Button
+    b.Text = label
+    b.TextColor3 = C.White
+    b.Font = Enum.Font.GothamBold
+    b.TextSize = 11
+    b.Parent = Nav
+    Corner(b, 7)
+
+    Core:Connect(b.MouseButton1Click, function()
+        ShowPage(pageName)
+    end)
+end
+
+-- PAGES
+local FishingPage = CreatePage("Fishing")
+local MapPage = CreatePage("Map")
+local NPCPage = CreatePage("NPC")
+local SettingsPage = CreatePage("Settings")
+
+CreateTab("FISH", "Fishing")
+CreateTab("MAP", "Map")
+CreateTab("NPC", "NPC")
+CreateTab("SET", "Settings")
+
+ShowPage("Fishing")
+
+-- BUTTON BUILDER
+local function MakeButton(page, label, callback)
+    local b = Instance.new("TextButton")
+    b.Size = UDim2.new(1, 0, 0, 42)
+    b.BackgroundColor3 = C.Button
+    b.Text = label
+    b.TextColor3 = C.White
+    b.TextSize = 12
+    b.Font = Enum.Font.GothamBold
+    b.Parent = page
+    Corner(b, 8)
+
+    if callback then
+        Core:Connect(b.MouseButton1Click, callback)
+    end
+
+    return b
+end
+
+local function MakeSearch(page, placeholder)
+    local box = Instance.new("TextBox")
+    box.Size = UDim2.new(1, 0, 0, 38)
+    box.BackgroundColor3 = C.Button
+    box.TextColor3 = C.White
+    box.PlaceholderColor3 = C.Gray
+    box.PlaceholderText = placeholder
+    box.Text = ""
+    box.TextSize = 13
+    box.Font = Enum.Font.Gotham
+    box.ClearTextOnFocus = false
+    box.Parent = page
+    Corner(box, 8)
+    return box
+end
+
+-- FISHING BUTTONS
+local function AddFeature(name, label)
+    local b = MakeButton(FishingPage, label .. " : OFF")
+
+    Core:Connect(b.MouseButton1Click, function()
+        local enabled = ToggleFeature(name)
+        b.Text = label .. (enabled and " : ON" or " : OFF")
+        b.BackgroundColor3 = enabled and C.Cyan or C.Button
+        b.TextColor3 = enabled and C.Background or C.White
+    end)
+end
+
+AddFeature("AutoFish", "AUTO FISH")
+AddFeature("AutoCast", "AUTO CAST")
+AddFeature("AutoShake", "AUTO SHAKE")
+AddFeature("InstantReel", "INSTANT REEL")
+AddFeature("AutoSell", "AUTO SELL")
+
+-- SEARCH RESULT HELPERS
+local function MakeResult(page, name)
+    local b = MakeButton(page, name)
+    b:SetAttribute("MIRUKU_RESULT", true)
+end
+
+local function ClearResults(page)
+    for _, obj in ipairs(page:GetChildren()) do
+        if obj:GetAttribute("MIRUKU_RESULT") then
+            obj:Destroy()
+        end
+    end
+end
+
+-- MAP SCANNER
+local MapSearch = MakeSearch(MapPage, "Search loaded map objects...")
+local MapRefresh
+local MapItems = {}
+
+local function DisplayMap()
+    ClearResults(MapPage)
+    local query = MapSearch.Text:lower()
+    local count = 0
+
+    for _, obj in ipairs(MapItems) do
+        if obj.Parent and obj.Name:lower():find(query, 1, true) then
+            MakeResult(MapPage, obj.Name)
+            count += 1
+            if count >= 100 then break end
+        end
+    end
+end
+
+local function RefreshMap()
+    table.clear(MapItems)
+
+    for _, obj in ipairs(workspace:GetDescendants()) do
+        if obj:IsA("Model") or obj:IsA("BasePart") then
+            table.insert(MapItems, obj)
+        end
+    end
+
+    Notify("MAP OBJECTS: " .. #MapItems)
+    DisplayMap()
+end
+
+MapRefresh = MakeButton(MapPage, "REFRESH MAP", RefreshMap)
+Core:Connect(MapSearch:GetPropertyChangedSignal("Text"), DisplayMap)
+
+-- NPC SCANNER
+local NPCSearch = MakeSearch(NPCPage, "Search loaded NPC...")
+local NPCItems = {}
+
+local function DisplayNPC()
+    ClearResults(NPCPage)
+    local query = NPCSearch.Text:lower()
+    local count = 0
+
+    for _, obj in ipairs(NPCItems) do
+        if obj.Parent and obj.Name:lower():find(query, 1, true) then
+            MakeResult(NPCPage, obj.Name)
+            count += 1
+            if count >= 100 then break end
+        end
+    end
+end
+
+local function RefreshNPC()
+    table.clear(NPCItems)
+
+    for _, obj in ipairs(workspace:GetDescendants()) do
+        if obj:IsA("Model")
+        and obj:FindFirstChildOfClass("Humanoid")
+        and not Players:GetPlayerFromCharacter(obj) then
+            table.insert(NPCItems, obj)
+        end
+    end
+
+    table.sort(NPCItems, function(a, b)
+        return a.Name:lower() < b.Name:lower()
+    end)
+
+    Notify("NPC FOUND: " .. #NPCItems)
+    DisplayNPC()
+end
+
+MakeButton(NPCPage, "REFRESH NPC", RefreshNPC)
+Core:Connect(NPCSearch:GetPropertyChangedSignal("Text"), DisplayNPC)
+
+-- SETTINGS
+local Compact = false
+
+MakeButton(SettingsPage, "COMPACT MODE", function()
+    Compact = not Compact
+    Main.Size = Compact
+        and UDim2.fromOffset(315, 380)
+        or UDim2.fromOffset(365, 440)
+end)
+
+MakeButton(SettingsPage, "RESET FEATURES", function()
+    for name in pairs(Features) do
+        Features[name] = false
+    end
+    Notify("FEATURE STATES RESET")
+end)
+
+-- MINIMIZE BUBBLE
 local Bubble = Instance.new("TextButton")
-Bubble.Name = "OpenBubble"
-Bubble.Size = UDim2.new(0, 52, 0, 52)
-Bubble.Position = UDim2.new(0, 18, 0.55, 0)
+Bubble.Size = UDim2.fromOffset(55, 55)
+Bubble.Position = UDim2.new(0, 18, 0.5, 0)
 Bubble.BackgroundColor3 = C.Panel
 Bubble.Text = "M"
 Bubble.TextColor3 = C.Cyan
 Bubble.TextSize = 23
-Bubble.Font = Enum.Font.GothamBold
+Bubble.Font = Enum.Font.GothamBlack
 Bubble.Visible = false
-Bubble.Parent = Gui
+Bubble.Parent = GUI
+Corner(Bubble, 30)
+Stroke(Bubble)
 
-local BubbleCorner = Instance.new("UICorner")
-BubbleCorner.CornerRadius = UDim.new(1, 0)
-BubbleCorner.Parent = Bubble
-
-local BubbleStroke = Instance.new("UIStroke")
-BubbleStroke.Color = C.Cyan
-BubbleStroke.Thickness = 2
-BubbleStroke.Parent = Bubble
-
-Core:Connect(Minimize.MouseButton1Click, function()
+Core:Connect(Min.MouseButton1Click, function()
     Main.Visible = false
     Bubble.Visible = true
 end)
@@ -270,603 +430,14 @@ Core:Connect(Bubble.MouseButton1Click, function()
     Bubble.Visible = false
 end)
 
---==================================================
--- NAVIGATION
---==================================================
-
-local Navigation = Instance.new("Frame")
-Navigation.Size = UDim2.new(1, -16, 0, 38)
-Navigation.Position = UDim2.new(0, 8, 0, 55)
-Navigation.BackgroundTransparency = 1
-Navigation.Parent = Main
-
-local NavLayout = Instance.new("UIListLayout")
-NavLayout.FillDirection = Enum.FillDirection.Horizontal
-NavLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-NavLayout.Padding = UDim.new(0, 5)
-NavLayout.Parent = Navigation
-
---==================================================
--- CONTENT
---==================================================
-
-local Content = Instance.new("Frame")
-Content.Size = UDim2.new(1, -16, 1, -145)
-Content.Position = UDim2.new(0, 8, 0, 99)
-Content.BackgroundTransparency = 1
-Content.Parent = Main
-
-local Pages = {}
-local CurrentPage
-
-local function CreatePage(name)
-    local page = Instance.new("ScrollingFrame")
-    page.Name = name
-    page.Size = UDim2.new(1, 0, 1, 0)
-    page.BackgroundTransparency = 1
-    page.BorderSizePixel = 0
-    page.ScrollBarThickness = 3
-    page.ScrollBarImageColor3 = C.Cyan
-    page.CanvasSize = UDim2.new(0, 0, 0, 0)
-    page.AutomaticCanvasSize = Enum.AutomaticSize.Y
-    page.Visible = false
-    page.Parent = Content
-
-    local layout = Instance.new("UIListLayout")
-    layout.Padding = UDim.new(0, 7)
-    layout.Parent = page
-
-    Pages[name] = page
-    return page
-end
-
-local FishingPage = CreatePage("Fishing")
-local SellPage = CreatePage("Sell")
-local TeleportPage = CreatePage("Teleport")
-local SettingsPage = CreatePage("Settings")
-
-local function ShowPage(name)
-    for pageName, page in pairs(Pages) do
-        page.Visible = pageName == name
-    end
-    CurrentPage = name
-end
-
-local function CreateTab(name, pageName)
-    local b = Instance.new("TextButton")
-    b.Size = UDim2.new(0, 67, 0, 34)
-    b.BackgroundColor3 = C.Button
-    b.Text = name
-    b.TextColor3 = C.White
-    b.TextSize = 10
-    b.Font = Enum.Font.GothamBold
-    b.Parent = Navigation
-
-    local corner = Instance.new("UICorner")
-    corner.CornerRadius = UDim.new(0, 7)
-    corner.Parent = b
-
-    Core:Connect(b.MouseButton1Click, function()
-        ShowPage(pageName)
-    end)
-end
-
-CreateTab("FISH", "Fishing")
-CreateTab("SELL", "Sell")
-CreateTab("TELEPORT", "Teleport")
-CreateTab("SET", "Settings")
-
-
---==================================================
--- MIRUKU V2.0 | FULL MAP + ALL NPC
--- LIVE WORLD SCANNER
---==================================================
-
-local MapPage = CreatePage("Map")
-local NPCPage = CreatePage("NPC")
-
-CreateTab("MAP", "Map")
-CreateTab("NPC", "NPC")
-
-local function NewCorner(obj)
-    local corner = Instance.new("UICorner")
-    corner.CornerRadius = UDim.new(0, 8)
-    corner.Parent = obj
-end
-
-local function MakeSearch(page, placeholder)
-    local box = Instance.new("TextBox")
-    box.Size = UDim2.new(1, -4, 0, 38)
-    box.BackgroundColor3 = C.Panel
-    box.TextColor3 = C.White
-    box.PlaceholderColor3 = C.Gray
-    box.PlaceholderText = placeholder
-    box.Text = ""
-    box.TextSize = 13
-    box.Font = Enum.Font.Gotham
-    box.ClearTextOnFocus = false
-    box.Parent = page
-    NewCorner(box)
-    return box
-end
-
-local function MakeRefresh(page)
-    local button = Instance.new("TextButton")
-    button.Size = UDim2.new(1, -4, 0, 38)
-    button.BackgroundColor3 = C.Cyan
-    button.Text = "REFRESH DATABASE"
-    button.TextColor3 = C.Background
-    button.Font = Enum.Font.GothamBold
-    button.TextSize = 12
-    button.Parent = page
-    NewCorner(button)
-    return button
-end
-
-local function MakeResult(page, title, action)
-    local button = Instance.new("TextButton")
-    button.Size = UDim2.new(1, -4, 0, 45)
-    button.BackgroundColor3 = C.Button
-    button.Text = "  " .. title .. "      TELEPORT"
-    button.TextColor3 = C.White
-    button.TextSize = 12
-    button.Font = Enum.Font.GothamBold
-    button.TextXAlignment = Enum.TextXAlignment.Left
-    button.Parent = page
-    NewCorner(button)
-
-    button.MouseButton1Click:Connect(action)
-end
-
--- TELEPORT ENGINE
-
-local function TeleportTo(object)
-    if not object or not object:IsDescendantOf(workspace) then
-        Notify("TARGET NOT FOUND")
-        return
-    end
-
-    local character = Player.Character
-    local root = character and
-        character:FindFirstChild("HumanoidRootPart")
-
-    if not root then
-        Notify("CHARACTER NOT READY")
-        return
-    end
-
-    local success = pcall(function()
-        local targetCFrame
-
-        if object:IsA("Model") then
-            targetCFrame = object:GetPivot()
-        elseif object:IsA("BasePart") then
-            targetCFrame = object.CFrame
-        end
-
-        if not targetCFrame then
-            error("No target position")
-        end
-
-        character:PivotTo(
-            targetCFrame * CFrame.new(0, 0, 5)
-        )
-    end)
-
-    Notify(success and "TELEPORT REQUESTED"
-        or "TELEPORT FAILED")
-end
-
---==================================================
--- FULL MAP DATABASE
---==================================================
-
-local MapNames = {
-    "Moosewood",
-    "Roslit Bay",
-    "Sunstone Island",
-    "Terrapin Island",
-    "Forsaken Shores",
-    "Mushgrove Swamp",
-    "Snowcap Island",
-    "Ancient Isle",
-    "Cursed Isle",
-    "Statue of Sovereignty",
-    "Castaway Cliffs",
-    "Everturn Forest",
-    "Grand Reef",
-    "Lost Jungle",
-    "Drylands",
-    "Scoria Reach",
-    "Tidefall",
-    "Treasure Island",
-    "Desolate Deep",
-    "Desolate Pocket",
-    "Brine Pool",
-    "Vertigo",
-    "The Depths",
-    "Atlantis",
-    "Mariana's Veil",
-    "Northern Expedition",
-    "Boreal Pines",
-    "Wrath of Olympus",
-    "Trade Plaza",
-    "Aquarium",
-
-    -- CAVES / SECRET AREAS
-
-    "Ancient Archives",
-    "Roslit Volcano",
-    "Roslit Pond",
-    "Sunstone Cave",
-    "Nate's Cave",
-    "Mineshaft",
-    "Terrapin Cave",
-    "Olm Cave",
-    "Alligator Marsh",
-    "Keepers Altar",
-    "Sovereignty Mines",
-    "Snowcap Cave",
-    "Snowburrow",
-    "Desolate Pocket",
-    "Crimson Cavern",
-    "Luminescent Cavern",
-    "Forgotten Temple",
-    "Toxic Grove",
-    "Nectar Den",
-    "Overgrowth Caves",
-    "Frigid Cavern",
-    "Glacial Grotto",
-    "Crystal Fissure",
-    "Astral Cavern",
-    "Poseidon Temple",
-    "Zeus Trial",
-    "Kraken Lair",
-    "Volcanic Vents",
-    "Challenger's Deep",
-    "Abyssal Zenith",
-    "Calm Zone",
-    "Obsidian Trench",
-    "The Arch",
-    "Haddock Rock",
-    "Birch Cay",
-    "Earmark Island",
-    "Harvesters Spike",
-    "The Bunker",
-    "Cultist Lair",
-    "Winter Village"
-}
-
-local MapSearch = MakeSearch(
-    MapPage, "Search island / cave / area..."
-)
-
-local MapRefresh = MakeRefresh(MapPage)
-
-local MapResults = {}
-
-local function FindMapTarget(name)
-    local exact
-
-    for _, obj in ipairs(workspace:GetDescendants()) do
-        if obj.Name:lower() == name:lower() then
-            if obj:IsA("Model") or obj:IsA("BasePart") then
-                exact = obj
-                break
-            end
-        end
-    end
-
-    return exact
-end
-
-local function RefreshMap()
-    table.clear(MapResults)
-
-    for _, name in ipairs(MapNames) do
-        local target = FindMapTarget(name)
-
-        if target then
-            table.insert(MapResults, {
-                Name = name,
-                Object = target
-            })
-        end
-    end
-
-    Notify("MAP FOUND: " .. #MapResults)
-end
-
-local function DisplayMap()
-    for _, item in ipairs(MapResults) do
-        if item.Object.Parent
-        and item.Name:lower():find(
-            MapSearch.Text:lower(), 1, true
-        ) then
-
-            MakeResult(MapPage, item.Name, function()
-                TeleportTo(item.Object)
-            end)
-        end
-    end
-end
-
-local function ClearResults(page)
-    for _, obj in ipairs(page:GetChildren()) do
-        if obj:IsA("TextButton")
-        and obj ~= MapRefresh then
-            obj:Destroy()
-        end
-    end
-end
-
-MapRefresh.MouseButton1Click:Connect(function()
-    ClearResults(MapPage)
-    RefreshMap()
-    DisplayMap()
-end)
-
-MapSearch:GetPropertyChangedSignal("Text"):Connect(function()
-    ClearResults(MapPage)
-    DisplayMap()
-end)
-
---==================================================
--- ALL NPC SCANNER
---==================================================
-
-local NPCSearch = MakeSearch(
-    NPCPage, "Search all NPC..."
-)
-
-local NPCRefresh = MakeRefresh(NPCPage)
-
-local NPCResults = {}
-
-local function RefreshNPC()
-    table.clear(NPCResults)
-
-    local seen = {}
-
-    for _, obj in ipairs(workspace:GetDescendants()) do
-        if obj:IsA("Model")
-        and obj:FindFirstChildOfClass("Humanoid")
-        and not Players:GetPlayerFromCharacter(obj)
-        and not seen[obj] then
-
-            local root = obj:FindFirstChild("HumanoidRootPart")
-                or obj:FindFirstChild("Head")
-                or obj.PrimaryPart
-
-            if root then
-                seen[obj] = true
-
-                table.insert(NPCResults, {
-                    Name = obj.Name,
-                    Object = obj
-                })
-            end
-        end
-    end
-
-    table.sort(NPCResults, function(a, b)
-        return a.Name:lower() < b.Name:lower()
-    end)
-
-    Notify("NPC FOUND: " .. #NPCResults)
-end
-
-local function DisplayNPC()
-    for _, item in ipairs(NPCResults) do
-        if item.Object.Parent
-        and item.Name:lower():find(
-            NPCSearch.Text:lower(), 1, true
-        ) then
-
-            MakeResult(NPCPage, item.Name, function()
-                TeleportTo(item.Object)
-            end)
-        end
-    end
-end
-
-NPCRefresh.MouseButton1Click:Connect(function()
-    ClearResults(NPCPage)
-    RefreshNPC()
-    DisplayNPC()
-end)
-
-NPCSearch:GetPropertyChangedSignal("Text"):Connect(function()
-    ClearResults(NPCPage)
-    DisplayNPC()
+Core:Connect(Close.MouseButton1Click, function()
+    Core:Cleanup()
+    GUI:Destroy()
 end)
 
 -- INITIAL SCAN
-
 RefreshMap()
 RefreshNPC()
 
-ClearResults(MapPage)
-ClearResults(NPCPage)
+print("[MIRUKU V2.5 BLACK HUD] LOADED")
 
-DisplayMap()
-DisplayNPC()
-
-print("[MIRUKU] FULL MAP + NPC LOADED")
-
-
---==================================================
--- FISHING ENGINE
--- UI switches only until verified game integration
---==================================================
-
-local function Unintegrated(name, enabled)
-    if enabled then
-        Notify(name .. ": ENGINE NOT CONNECTED")
-    else
-        Notify(name .. ": OFF")
-    end
-end
-
-CreateFeature(FishingPage, "Instant Reel",
-    "Requires verified game integration",
-    function(v) Unintegrated("Instant Reel", v) end)
-
-CreateFeature(FishingPage, "Auto Fish",
-    "Requires verified game integration",
-    function(v) Unintegrated("Auto Fish", v) end)
-
-CreateFeature(FishingPage, "Auto Cast",
-    "Requires verified game integration",
-    function(v) Unintegrated("Auto Cast", v) end)
-
-CreateFeature(FishingPage, "Auto Shake",
-    "Requires verified game integration",
-    function(v) Unintegrated("Auto Shake", v) end)
-
---==================================================
--- SELL ENGINE
---==================================================
-
-CreateFeature(SellPage, "Auto Sell",
-    "Requires verified sell integration",
-    function(v) Unintegrated("Auto Sell", v) end)
-
---==================================================
--- TELEPORT ENGINE
---==================================================
-
-local Islands = {
-    "Moosewood",
-    "Roslit Bay",
-    "Sunstone Island",
-    "Terrapin Island",
-    "Forsaken Shores",
-    "Mushgrove Swamp"
-}
-
-for _, island in ipairs(Islands) do
-    CreateFeature(TeleportPage, island,
-        "Destination selection only",
-        function(v)
-            if v then
-                Notify("Selected: " .. island)
-            end
-        end)
-end
-
---==================================================
--- PLAYER SETTINGS
---==================================================
-
-local speedEnabled = false
-local jumpEnabled = false
-local oldSpeed
-local oldJumpPower
-local oldJumpHeight
-
-local function GetHumanoid()
-    local character = Player.Character
-    return character and character:FindFirstChildOfClass("Humanoid")
-end
-
-local function ApplyMovement()
-    local humanoid = GetHumanoid()
-    if not humanoid then return end
-
-    if speedEnabled then
-        oldSpeed = oldSpeed or humanoid.WalkSpeed
-        humanoid.WalkSpeed = 32
-    elseif oldSpeed then
-        humanoid.WalkSpeed = oldSpeed
-        oldSpeed = nil
-    end
-
-    if jumpEnabled then
-        if humanoid.UseJumpPower then
-            oldJumpPower = oldJumpPower or humanoid.JumpPower
-            humanoid.JumpPower = 70
-        else
-            oldJumpHeight = oldJumpHeight or humanoid.JumpHeight
-            humanoid.JumpHeight = 70
-        end
-    else
-        if oldJumpPower then
-            humanoid.JumpPower = oldJumpPower
-            oldJumpPower = nil
-        end
-        if oldJumpHeight then
-            humanoid.JumpHeight = oldJumpHeight
-            oldJumpHeight = nil
-        end
-    end
-end
-
-CreateFeature(SettingsPage, "Speed Boost", "", function(v)
-    speedEnabled = v
-    ApplyMovement()
-end)
-
-CreateFeature(SettingsPage, "Jump Boost", "", function(v)
-    jumpEnabled = v
-    ApplyMovement()
-end)
-
-CreateFeature(SettingsPage, "Neon Border", "", function(v)
-    MainStroke.Enabled = v
-end)
-
-CreateFeature(SettingsPage, "Compact Mode", "", function(v)
-    Main.Size = v and UDim2.new(0, 270, 0, 290)
-        or UDim2.new(0, 300, 0, 330)
-end)
-
-Core:Connect(Player.CharacterAdded, function()
-    task.wait(1)
-    oldSpeed = nil
-    oldJumpPower = nil
-    oldJumpHeight = nil
-    ApplyMovement()
-end)
-
---==================================================
--- STATUS BAR
---==================================================
-
-local Status = Instance.new("TextLabel")
-Status.Size = UDim2.new(1, -20, 0, 25)
-Status.Position = UDim2.new(0, 10, 1, -31)
-Status.BackgroundTransparency = 1
-Status.Text = "MIRUKU SYSTEM  |  V1.9"
-Status.TextColor3 = C.Cyan
-Status.TextSize = 10
-Status.Font = Enum.Font.GothamBold
-Status.TextXAlignment = Enum.TextXAlignment.Left
-Status.Parent = Main
-
---==================================================
--- CLOSE / CLEANUP
---==================================================
-
-local closed = false
-
-Core:Connect(Close.MouseButton1Click, function()
-    if closed then return end
-    closed = true
-
-    speedEnabled = false
-    jumpEnabled = false
-    ApplyMovement()
-
-    Core:Stop()
-    Gui:Destroy()
-end)
-
---==================================================
--- START
---==================================================
-
-ShowPage("Fishing")
-Notify("MIRUKU V1.9 LOADED")
-
-print("[MIRUKU] V1.9 started")
