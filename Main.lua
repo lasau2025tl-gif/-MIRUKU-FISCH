@@ -356,67 +356,344 @@ CreateTab("SELL", "Sell")
 CreateTab("TELEPORT", "Teleport")
 CreateTab("SET", "Settings")
 
+
 --==================================================
--- FEATURE BUTTONS
+-- MIRUKU V2.0 | FULL MAP + ALL NPC
+-- LIVE WORLD SCANNER
 --==================================================
 
-local function CreateFeature(page, name, description, callback)
-    local b = Instance.new("TextButton")
-    b.Size = UDim2.new(1, -4, 0, 43)
-    b.BackgroundColor3 = C.Button
-    b.Text = ""
-    b.Parent = page
+local MapPage = CreatePage("Map")
+local NPCPage = CreatePage("NPC")
 
+CreateTab("MAP", "Map")
+CreateTab("NPC", "NPC")
+
+local function NewCorner(obj)
     local corner = Instance.new("UICorner")
     corner.CornerRadius = UDim.new(0, 8)
-    corner.Parent = b
+    corner.Parent = obj
+end
 
-    local label = Instance.new("TextLabel")
-    label.Size = UDim2.new(0.68, 0, 1, 0)
-    label.Position = UDim2.new(0, 11, 0, 0)
-    label.BackgroundTransparency = 1
-    label.Text = name
-    label.TextColor3 = C.White
-    label.TextSize = 12
-    label.Font = Enum.Font.GothamBold
-    label.TextXAlignment = Enum.TextXAlignment.Left
-    label.Parent = b
+local function MakeSearch(page, placeholder)
+    local box = Instance.new("TextBox")
+    box.Size = UDim2.new(1, -4, 0, 38)
+    box.BackgroundColor3 = C.Panel
+    box.TextColor3 = C.White
+    box.PlaceholderColor3 = C.Gray
+    box.PlaceholderText = placeholder
+    box.Text = ""
+    box.TextSize = 13
+    box.Font = Enum.Font.Gotham
+    box.ClearTextOnFocus = false
+    box.Parent = page
+    NewCorner(box)
+    return box
+end
 
-    local status = Instance.new("TextLabel")
-    status.Size = UDim2.new(0, 65, 0, 25)
-    status.Position = UDim2.new(1, -73, 0.5, -12)
-    status.BackgroundColor3 = C.Panel
-    status.Text = "OFF"
-    status.TextColor3 = C.Gray
-    status.TextSize = 11
-    status.Font = Enum.Font.GothamBold
-    status.Parent = b
+local function MakeRefresh(page)
+    local button = Instance.new("TextButton")
+    button.Size = UDim2.new(1, -4, 0, 38)
+    button.BackgroundColor3 = C.Cyan
+    button.Text = "REFRESH DATABASE"
+    button.TextColor3 = C.Background
+    button.Font = Enum.Font.GothamBold
+    button.TextSize = 12
+    button.Parent = page
+    NewCorner(button)
+    return button
+end
 
-    local statusCorner = Instance.new("UICorner")
-    statusCorner.CornerRadius = UDim.new(0, 6)
-    statusCorner.Parent = status
+local function MakeResult(page, title, action)
+    local button = Instance.new("TextButton")
+    button.Size = UDim2.new(1, -4, 0, 45)
+    button.BackgroundColor3 = C.Button
+    button.Text = "  " .. title .. "      TELEPORT"
+    button.TextColor3 = C.White
+    button.TextSize = 12
+    button.Font = Enum.Font.GothamBold
+    button.TextXAlignment = Enum.TextXAlignment.Left
+    button.Parent = page
+    NewCorner(button)
 
-    local enabled = false
+    button.MouseButton1Click:Connect(action)
+end
 
-    Core:Connect(b.MouseButton1Click, function()
-        enabled = not enabled
+-- TELEPORT ENGINE
 
-        local ok = Core:Safe(function()
-            callback(enabled)
-        end)
+local function TeleportTo(object)
+    if not object or not object:IsDescendantOf(workspace) then
+        Notify("TARGET NOT FOUND")
+        return
+    end
 
-        if not ok then
-            enabled = false
+    local character = Player.Character
+    local root = character and
+        character:FindFirstChild("HumanoidRootPart")
+
+    if not root then
+        Notify("CHARACTER NOT READY")
+        return
+    end
+
+    local success = pcall(function()
+        local targetCFrame
+
+        if object:IsA("Model") then
+            targetCFrame = object:GetPivot()
+        elseif object:IsA("BasePart") then
+            targetCFrame = object.CFrame
         end
 
-        status.Text = enabled and "ON" or "OFF"
-        status.TextColor3 = enabled and C.Green or C.Gray
-        status.BackgroundColor3 = enabled and
-            Color3.fromRGB(20, 65, 55) or C.Panel
+        if not targetCFrame then
+            error("No target position")
+        end
+
+        character:PivotTo(
+            targetCFrame * CFrame.new(0, 0, 5)
+        )
     end)
 
-    return b
+    Notify(success and "TELEPORT REQUESTED"
+        or "TELEPORT FAILED")
 end
+
+--==================================================
+-- FULL MAP DATABASE
+--==================================================
+
+local MapNames = {
+    "Moosewood",
+    "Roslit Bay",
+    "Sunstone Island",
+    "Terrapin Island",
+    "Forsaken Shores",
+    "Mushgrove Swamp",
+    "Snowcap Island",
+    "Ancient Isle",
+    "Cursed Isle",
+    "Statue of Sovereignty",
+    "Castaway Cliffs",
+    "Everturn Forest",
+    "Grand Reef",
+    "Lost Jungle",
+    "Drylands",
+    "Scoria Reach",
+    "Tidefall",
+    "Treasure Island",
+    "Desolate Deep",
+    "Desolate Pocket",
+    "Brine Pool",
+    "Vertigo",
+    "The Depths",
+    "Atlantis",
+    "Mariana's Veil",
+    "Northern Expedition",
+    "Boreal Pines",
+    "Wrath of Olympus",
+    "Trade Plaza",
+    "Aquarium",
+
+    -- CAVES / SECRET AREAS
+
+    "Ancient Archives",
+    "Roslit Volcano",
+    "Roslit Pond",
+    "Sunstone Cave",
+    "Nate's Cave",
+    "Mineshaft",
+    "Terrapin Cave",
+    "Olm Cave",
+    "Alligator Marsh",
+    "Keepers Altar",
+    "Sovereignty Mines",
+    "Snowcap Cave",
+    "Snowburrow",
+    "Desolate Pocket",
+    "Crimson Cavern",
+    "Luminescent Cavern",
+    "Forgotten Temple",
+    "Toxic Grove",
+    "Nectar Den",
+    "Overgrowth Caves",
+    "Frigid Cavern",
+    "Glacial Grotto",
+    "Crystal Fissure",
+    "Astral Cavern",
+    "Poseidon Temple",
+    "Zeus Trial",
+    "Kraken Lair",
+    "Volcanic Vents",
+    "Challenger's Deep",
+    "Abyssal Zenith",
+    "Calm Zone",
+    "Obsidian Trench",
+    "The Arch",
+    "Haddock Rock",
+    "Birch Cay",
+    "Earmark Island",
+    "Harvesters Spike",
+    "The Bunker",
+    "Cultist Lair",
+    "Winter Village"
+}
+
+local MapSearch = MakeSearch(
+    MapPage, "Search island / cave / area..."
+)
+
+local MapRefresh = MakeRefresh(MapPage)
+
+local MapResults = {}
+
+local function FindMapTarget(name)
+    local exact
+
+    for _, obj in ipairs(workspace:GetDescendants()) do
+        if obj.Name:lower() == name:lower() then
+            if obj:IsA("Model") or obj:IsA("BasePart") then
+                exact = obj
+                break
+            end
+        end
+    end
+
+    return exact
+end
+
+local function RefreshMap()
+    table.clear(MapResults)
+
+    for _, name in ipairs(MapNames) do
+        local target = FindMapTarget(name)
+
+        if target then
+            table.insert(MapResults, {
+                Name = name,
+                Object = target
+            })
+        end
+    end
+
+    Notify("MAP FOUND: " .. #MapResults)
+end
+
+local function DisplayMap()
+    for _, item in ipairs(MapResults) do
+        if item.Object.Parent
+        and item.Name:lower():find(
+            MapSearch.Text:lower(), 1, true
+        ) then
+
+            MakeResult(MapPage, item.Name, function()
+                TeleportTo(item.Object)
+            end)
+        end
+    end
+end
+
+local function ClearResults(page)
+    for _, obj in ipairs(page:GetChildren()) do
+        if obj:IsA("TextButton")
+        and obj ~= MapRefresh then
+            obj:Destroy()
+        end
+    end
+end
+
+MapRefresh.MouseButton1Click:Connect(function()
+    ClearResults(MapPage)
+    RefreshMap()
+    DisplayMap()
+end)
+
+MapSearch:GetPropertyChangedSignal("Text"):Connect(function()
+    ClearResults(MapPage)
+    DisplayMap()
+end)
+
+--==================================================
+-- ALL NPC SCANNER
+--==================================================
+
+local NPCSearch = MakeSearch(
+    NPCPage, "Search all NPC..."
+)
+
+local NPCRefresh = MakeRefresh(NPCPage)
+
+local NPCResults = {}
+
+local function RefreshNPC()
+    table.clear(NPCResults)
+
+    local seen = {}
+
+    for _, obj in ipairs(workspace:GetDescendants()) do
+        if obj:IsA("Model")
+        and obj:FindFirstChildOfClass("Humanoid")
+        and not Players:GetPlayerFromCharacter(obj)
+        and not seen[obj] then
+
+            local root = obj:FindFirstChild("HumanoidRootPart")
+                or obj:FindFirstChild("Head")
+                or obj.PrimaryPart
+
+            if root then
+                seen[obj] = true
+
+                table.insert(NPCResults, {
+                    Name = obj.Name,
+                    Object = obj
+                })
+            end
+        end
+    end
+
+    table.sort(NPCResults, function(a, b)
+        return a.Name:lower() < b.Name:lower()
+    end)
+
+    Notify("NPC FOUND: " .. #NPCResults)
+end
+
+local function DisplayNPC()
+    for _, item in ipairs(NPCResults) do
+        if item.Object.Parent
+        and item.Name:lower():find(
+            NPCSearch.Text:lower(), 1, true
+        ) then
+
+            MakeResult(NPCPage, item.Name, function()
+                TeleportTo(item.Object)
+            end)
+        end
+    end
+end
+
+NPCRefresh.MouseButton1Click:Connect(function()
+    ClearResults(NPCPage)
+    RefreshNPC()
+    DisplayNPC()
+end)
+
+NPCSearch:GetPropertyChangedSignal("Text"):Connect(function()
+    ClearResults(NPCPage)
+    DisplayNPC()
+end)
+
+-- INITIAL SCAN
+
+RefreshMap()
+RefreshNPC()
+
+ClearResults(MapPage)
+ClearResults(NPCPage)
+
+DisplayMap()
+DisplayNPC()
+
+print("[MIRUKU] FULL MAP + NPC LOADED")
+
 
 --==================================================
 -- FISHING ENGINE
